@@ -35,7 +35,7 @@ def remove_all_params(url):
 
 
 def resolve_news_url(news_input=None):
-    value = news_input or NEWS_INPUT or NEWS_URL or NEWS_ID
+    value = (news_input or NEWS_INPUT or NEWS_URL or NEWS_ID or "").strip()
     if not value:
         return DEFAULT_NEWS_URL
     if value.startswith(("http://", "https://")):

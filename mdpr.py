@@ -21,7 +21,7 @@ def remove_all_params(url):
 
 
 def resolve_news_url(news_input=None):
-    value = news_input or NEWS_INPUT or NEWS_URL or NEWS_ID
+    value = (news_input or NEWS_INPUT or NEWS_URL or NEWS_ID or "").strip()
     if not value:
         raise RuntimeError("Set NEWS_INPUT to a Model Press URL or ID.")
     if value.startswith(("http://", "https://")):

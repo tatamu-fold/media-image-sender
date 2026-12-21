@@ -139,7 +139,9 @@ def stream_oricon_and_send(news_id, start_index=1, polite_delay=15):
 
 
 def resolve_oricon_news_id(news_input=None):
-    value = news_input or NEWS_INPUT or ORICON_NEWS_URL or ORICON_NEWS_ID
+    value = (
+        news_input or NEWS_INPUT or ORICON_NEWS_URL or ORICON_NEWS_ID or ""
+    ).strip()
     if not value:
         return "2443390"
     if value.startswith(("http://", "https://")):
@@ -147,7 +149,10 @@ def resolve_oricon_news_id(news_input=None):
         if not match:
             raise RuntimeError("NEWS_URL must contain an ORICON /news/{id}/ path.")
         return match.group(1)
-    return value.strip().strip("/").removesuffix(".html")
+    news_id = value.strip("/")
+    if news_id.endswith(".html"):
+        news_id = news_id[:-5]
+    return news_id
 
 
 def main():
