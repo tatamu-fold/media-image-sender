@@ -39,6 +39,11 @@ def resolve_news_url(news_input=None):
     if not value:
         return DEFAULT_NEWS_URL
     if value.startswith(("http://", "https://")):
+        parsed = urlparse(value)
+        if "/short_entry/" in parsed.path:
+            return parsed._replace(
+                path=parsed.path.replace("/short_entry/", "/")
+            ).geturl()
         return value
     return f"https://www.idol-culture.jp/geinou/{value.strip('/')}/"
 

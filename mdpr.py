@@ -109,11 +109,12 @@ def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    first_photo_id = get_first_photo_id_from_news()
+    news_url = resolve_news_url()
+    first_photo_id = get_first_photo_id_from_news(news_url)
     picture_url_list, first_photo_id = parse_html(first_photo_id)
 
     photo_url = "https://mdpr.jp/photo/detail/" + first_photo_id
-    send_telegram_message(photo_url)
+    send_telegram_message(news_url)
 
     for i, picture_url in enumerate(picture_url_list, start=1):
         if not send_telegram_image(
