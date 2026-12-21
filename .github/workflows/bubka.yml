@@ -6,8 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       NEWS_URL:
-        description: 'NEWS_URL'
-        required: true
+        description: 'BUBKA article URL (optional alternative to NEWS_ID)'
+        required: false
+        type: string
+      NEWS_ID:
+        description: 'BUBKA article ID (optional alternative to NEWS_URL)'
+        required: false
         type: string
 
 
@@ -22,9 +26,7 @@ jobs:
       - name: Run apt and pip
         run: |
           sudo apt update
-          pip install requests
-          pip install bs4
-          pip install lxml
+          pip install requests bs4 lxml pillow
 
       - name: Run Python script
         run: |
@@ -33,4 +35,5 @@ jobs:
           TELEGRAM_CHAT_ID: '-1002646331785'
           TELEGRAM_THREAD_ID: '4812'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          NEWS_URL: ${{ inputs.NEWS_URL }} 
+          NEWS_URL: ${{ inputs.NEWS_URL }}
+          NEWS_ID: ${{ inputs.NEWS_ID }}

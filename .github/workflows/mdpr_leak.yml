@@ -6,8 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       NEWS_ID:
-        description: 'NEWS_ID'
-        required: true
+        description: 'Model Press article ID (optional alternative to NEWS_URL)'
+        required: false
+        type: string
+      NEWS_URL:
+        description: 'Model Press article URL (optional alternative to NEWS_ID)'
+        required: false
         type: string
 
 
@@ -22,14 +26,14 @@ jobs:
       - name: Run apt and pip
         run: |
           sudo apt update
-          pip install requests
-          pip install bs4
-          pip install lxml
+          pip install requests bs4 lxml pillow
 
       - name: Run Python script
         run: |
           python mdpr.py
         env:
-          TELEGRAM_CHAT_ID: '-1002350782955'
+          TELEGRAM_CHAT_ID: '-1002646331785'
+          TELEGRAM_THREAD_ID: '4812'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          NEWS_ID: ${{ inputs.NEWS_ID }} 
+          NEWS_ID: ${{ inputs.NEWS_ID }}
+          NEWS_URL: ${{ inputs.NEWS_URL }}

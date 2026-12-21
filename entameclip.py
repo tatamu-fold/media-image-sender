@@ -1,18 +1,32 @@
 from bs4 import BeautifulSoup
 import os
+import random
 import requests
 import time
 from urllib.parse import urljoin
 
+from telegram_media import send_telegram_image
+
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
-NEWS_URL = os.environ.get(
-    "NEWS_URL", "https://entameclip.com/news/498497/"
-)
+NEWS_URL = os.environ.get("NEWS_URL")
+NEWS_ID = os.environ.get("NEWS_ID")
+DEFAULT_NEWS_URL = "https://entameclip.com/news/498497/"
 
 
-def parse_html(news_url=NEWS_URL):
+def resolve_news_url(news_url=None, news_id=None):
+    if news_url:
+        return news_url
+    if news_id:
+        if news_id.startswith(("http://", "https://")):
+            return news_id
+        return f"https://entameclip.com/news/{news_id.strip('/')}/"
+    return DEFAULT_NEWS_URL
+
+
+def parse_html(news_url=None):
+    news_url = resolve_news_url(news_url, NEWS_ID)
     headers = {"User-Agent": "Mozilla/5.0"}
     response = requests.get(news_url, headers=headers, timeout=30)
     response.raise_for_status()
@@ -59,44 +73,26 @@ def parse_html(news_url=NEWS_URL):
     return picture_url_list
 
 
-def send_telegram_file_link(caption, file_link):
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendDocument"
-    payload = {
-        "chat_id": TELEGRAM_CHAT_ID,
-        "caption": caption,
-        "document": file_link,
-        "parse_mode": "HTML",
-    }
-    if TELEGRAM_THREAD_ID:
-        payload["message_thread_id"] = TELEGRAM_THREAD_ID
-
-    for attempt in range(5):
-        try:
-            response = requests.post(url, data=payload, timeout=60)
-            response.raise_for_status()
-            result = response.json()
-            if result.get("ok"):
-                time.sleep(2)
-                return True
-            raise RuntimeError(f"Telegram API error: {result}")
-        except (requests.RequestException, ValueError, RuntimeError) as exc:
-            print(f"sendDocument attempt {attempt + 1}: {exc}")
-            if attempt < 4:
-                time.sleep(5)
-
-    return False
-
-
 def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    picture_url_list = parse_html()
+    news_url = resolve_news_url(NEWS_URL, NEWS_ID)
+    picture_url_list = parse_html(news_url)
     for i, picture_url in enumerate(picture_url_list, start=1):
-        if not send_telegram_file_link(
-            f"{i}/{len(picture_url_list)}", picture_url
+        if not send_telegram_image(
+            picture_url,
+            news_url,
+            i,
+            len(picture_url_list),
+            TELEGRAM_CHAT_ID,
+            TELEGRAM_BOT_TOKEN,
+            TELEGRAM_THREAD_ID,
+            referer=news_url,
         ):
             raise RuntimeError(f"Failed to send image: {picture_url}")
+        if i < len(picture_url_list):
+            time.sleep(random.uniform(2, 5))
 
 
 if __name__ == "__main__":

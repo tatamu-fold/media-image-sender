@@ -6,8 +6,12 @@ on:
   workflow_dispatch:
     inputs:
       ORICON_NEWS_ID:
-        description: 'ORICON_NEWS_ID'
-        required: true
+        description: 'ORICON news ID (optional if NEWS_URL is provided)'
+        required: false
+        type: string
+      NEWS_URL:
+        description: 'ORICON article URL (optional alternative to ORICON_NEWS_ID)'
+        required: false
         type: string
 
 
@@ -22,9 +26,7 @@ jobs:
       - name: Run apt and pip
         run: |
           sudo apt update
-          pip install requests
-          pip install bs4
-          pip install lxml
+          pip install requests bs4 lxml pillow
 
       - name: Run Python script
         run: |
@@ -33,4 +35,5 @@ jobs:
           TELEGRAM_CHAT_ID: '-1002646331785'
           TELEGRAM_THREAD_ID: '4812'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          ORICON_NEWS_ID: ${{ inputs.ORICON_NEWS_ID }} 
+          ORICON_NEWS_ID: ${{ inputs.ORICON_NEWS_ID }}
+          NEWS_URL: ${{ inputs.NEWS_URL }}

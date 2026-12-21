@@ -4,6 +4,8 @@ import os
 from urllib.parse import urlparse
 import time
 
+from telegram_media import send_telegram_image
+
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -74,52 +76,6 @@ def parse_html(first_photo_id):
     return picture_url_list, first_photo_id
 
 
-def send_telegram_photo(caption, img_url):
-    while True:
-        try:
-            url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendPhoto"
-            payload = {
-                "chat_id": TELEGRAM_CHAT_ID,
-                "photo": img_url,
-                "caption": caption,
-            }
-            if TELEGRAM_THREAD_ID:
-                payload["message_thread_id"] = TELEGRAM_THREAD_ID
-
-            resp = requests.post(url, json=payload)
-            if "error_code" not in resp.json():
-                time.sleep(5)
-                return
-        except Exception as e:
-            print(e)
-            time.sleep(5)
-
-
-def send_telegram_file_link(caption, file_link):
-    max_retries = 5
-    for _ in range(max_retries):
-        try:
-            url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendDocument"
-            payload = {
-                "chat_id": TELEGRAM_CHAT_ID,
-                "caption": caption,
-                "document": file_link,
-                "parse_mode": "HTML",
-            }
-            if TELEGRAM_THREAD_ID:
-                payload["message_thread_id"] = TELEGRAM_THREAD_ID
-
-            resp = requests.post(url, data=payload, timeout=60)
-            if "error_code" not in resp.json():
-                return True
-            else:
-                print("sendDocument error:", resp.json())
-        except Exception as e:
-            print(e)
-            time.sleep(20)
-    return False
-
-
 def send_telegram_message(caption):
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
     payload = {
@@ -149,11 +105,19 @@ def main():
     first_photo_id = get_first_photo_id_from_news(NEWS_URL)
     picture_url_list, first_photo_id = parse_html(first_photo_id)
 
-    send_telegram_message("https://mdpr.jp/photo/detail/" + first_photo_id)
+    photo_url = "https://mdpr.jp/photo/detail/" + first_photo_id
+    send_telegram_message(photo_url)
 
     for i, picture_url in enumerate(picture_url_list, start=1):
-        if not send_telegram_file_link(
-            f"{i}/{len(picture_url_list)}", picture_url
+        if not send_telegram_image(
+            picture_url,
+            photo_url,
+            i,
+            len(picture_url_list),
+            TELEGRAM_CHAT_ID,
+            TELEGRAM_BOT_TOKEN,
+            TELEGRAM_THREAD_ID,
+            referer=photo_url,
         ):
             raise RuntimeError(f"Failed to send image: {picture_url}")
 

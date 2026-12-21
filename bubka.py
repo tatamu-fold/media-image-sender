@@ -5,15 +5,15 @@ import os
 import time
 from urllib.parse import urljoin, urlparse
 
+from telegram_media import send_telegram_image
+
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
-# Example: https://www.idol-culture.jp/geinou/228792/
-NEWS_URL = os.environ.get(
-    "NEWS_URL",
-    "https://www.idol-culture.jp/geinou/232829/"
-)
+NEWS_URL = os.environ.get("NEWS_URL")
+NEWS_ID = os.environ.get("NEWS_ID")
+DEFAULT_NEWS_URL = "https://www.idol-culture.jp/geinou/232829/"
 
 HEADERS = {
     "User-Agent": (
@@ -33,12 +33,23 @@ def remove_all_params(url):
     return parsed._replace(query="", fragment="").geturl()
 
 
-def get_article_images(news_url=NEWS_URL):
+def resolve_news_url(news_url=None, news_id=None):
+    if news_url:
+        return news_url
+    if news_id:
+        if news_id.startswith(("http://", "https://")):
+            return news_id
+        return f"https://www.idol-culture.jp/geinou/{news_id.strip('/')}/"
+    return DEFAULT_NEWS_URL
+
+
+def get_article_images(news_url=None):
     """
     Fetch a Bubka article and extract image URLs.
 
     Uses common WordPress/article image markup and srcset attributes.
     """
+    news_url = resolve_news_url(news_url, NEWS_ID)
     response = session.get(news_url, timeout=30)
     response.raise_for_status()
 
@@ -163,50 +174,33 @@ def send_telegram_message(caption):
     time.sleep(1)
 
 
-def send_telegram_file_link(caption, file_link):
-    """Send an image URL as a Telegram document."""
-    max_retries = 5
-
-    for attempt in range(max_retries):
-        try:
-            telegram_request(
-                "sendDocument",
-                {
-                    "chat_id": TELEGRAM_CHAT_ID,
-                    "caption": caption,
-                    "document": file_link,
-                },
-            )
-            time.sleep(2)
-            return True
-
-        except Exception as exc:
-            print(f"sendDocument attempt {attempt + 1}: {exc}")
-            if attempt < max_retries - 1:
-                time.sleep(5)
-
-    return False
-
-
 def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError(
             "Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN."
         )
 
-    picture_url_list = get_article_images()
+    news_url = resolve_news_url(NEWS_URL, NEWS_ID)
+    picture_url_list = get_article_images(news_url)
     if not picture_url_list:
         raise RuntimeError(
             "No article images found. Inspect the HTML and update "
             "the image selectors."
         )
 
-    send_telegram_message(NEWS_URL)
+    send_telegram_message(news_url)
 
     for i, picture_url in enumerate(picture_url_list, start=1):
         print(f"Sending {i}/{len(picture_url_list)}: {picture_url}")
-        if not send_telegram_file_link(
-            f"{i}/{len(picture_url_list)}", picture_url
+        if not send_telegram_image(
+            picture_url,
+            news_url,
+            i,
+            len(picture_url_list),
+            TELEGRAM_CHAT_ID,
+            TELEGRAM_BOT_TOKEN,
+            TELEGRAM_THREAD_ID,
+            referer=news_url,
         ):
             raise RuntimeError(f"Failed to send image: {picture_url}")
 
