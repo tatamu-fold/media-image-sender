@@ -113,7 +113,7 @@ def send_telegram_file_upload(caption, img_url):
 
 
 def stream_oricon_and_send(
-    news_id, start_index=1, polite_delay=0.2, use_upload_fallback=True
+    news_id, start_index=1, polite_delay=2, use_upload_fallback=True
 ):
     """
     Crawl ORICON gallery starting at /news/{news_id}/photo/{start_index}/.
@@ -139,7 +139,7 @@ def stream_oricon_and_send(
     index = start_index
 
     # (Optional) announce the gallery entry
-    send_telegram_message(url)
+    send_telegram_message(f"{BASE}/news/{news_id}/")
 
     while True:
         try:
@@ -168,7 +168,7 @@ def stream_oricon_and_send(
                     break
 
             if img_src:
-                caption = f"{index}"
+                caption = f"{img_src}\n{url}"
                 ok = send_telegram_file_link(caption, img_src)
                 if not ok and use_upload_fallback:
                     # fallback to upload to bypass hotlink
