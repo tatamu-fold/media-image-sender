@@ -61,6 +61,11 @@ def send_telegram_image(
     parsed = urlparse(image_url)
     stem = Path(parsed.path).stem
     stem = re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-")[:80] or "image"
+    domain = (urlparse(page_url).hostname or "image").lower()
+    if domain.startswith("www."):
+        domain = domain[4:]
+    domain = domain.split(".", maxsplit=1)[0]
+    domain = re.sub(r"[^A-Za-z0-9_-]+", "-", domain).strip("-") or "image"
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -88,7 +93,7 @@ def send_telegram_image(
             extension, content_type = get_image_format(
                 image_response, parsed.path
             )
-            filename = f"oricon-{index}-{stem}{extension}"
+            filename = f"{domain}-{index}-{stem}{extension}"
 
             response = requests.post(
                 api_url,
