@@ -4,6 +4,12 @@ on:
   # schedule:
   #   - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      NEWS_URL:
+        description: 'Entameclip article URL'
+        required: true
+        default: 'https://entameclip.com/news/498497/'
+        type: string
 
 jobs:
   entameclip:
@@ -26,3 +32,4 @@ jobs:
         env:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NEWS_URL: ${{ inputs.NEWS_URL }}

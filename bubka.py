@@ -12,7 +12,7 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 # Example: https://www.idol-culture.jp/geinou/228792/
 NEWS_URL = os.environ.get(
     "NEWS_URL",
-    "https://www.idol-culture.jp/geinou/228792/"
+    "https://www.idol-culture.jp/geinou/232829/"
 )
 
 HEADERS = {
@@ -33,13 +33,13 @@ def remove_all_params(url):
     return parsed._replace(query="", fragment="").geturl()
 
 
-def get_article_images():
+def get_article_images(news_url=NEWS_URL):
     """
     Fetch a Bubka article and extract image URLs.
 
     Uses common WordPress/article image markup and srcset attributes.
     """
-    response = session.get(NEWS_URL, timeout=30)
+    response = session.get(news_url, timeout=30)
     response.raise_for_status()
 
     soup = BeautifulSoup(response.text, "lxml")
@@ -47,44 +47,44 @@ def get_article_images():
     seen = set()
 
     # Prefer the article content rather than the entire page.
-    article = (
-        soup.find("article")
+    article = soup.find("article")
+    content = (
+        article.select_one(".entrybody")
+        if article
+        else None
+    )
+    content = (
+        content
+        or article
         or soup.find("div", class_="article")
         or soup.find("main")
         or soup
     )
 
-    for img in article.find_all("img"):
-        candidates = []
-
-        # srcset can contain higher-resolution versions.
+    for img in content.find_all("img"):
         srcset = img.get("srcset", "")
-        if srcset:
-            for item in srcset.split(","):
-                parts = item.strip().split()
-                if parts:
-                    candidates.append(parts[0])
+        candidates = []
+        for item in srcset.split(","):
+            parts = item.strip().split()
+            if parts:
+                descriptor = parts[1] if len(parts) > 1 else ""
+                width = (
+                    int(descriptor[:-1])
+                    if descriptor.endswith("w") and descriptor[:-1].isdigit()
+                    else 0
+                )
+                candidates.append((width, parts[0]))
 
-        # Lazy-loaded images are common on Japanese websites.
-        for attr in (
-            "data-src",
-            "data-original",
-            "data-lazy-src",
-            "src",
-        ):
-            value = img.get(attr)
-            if value:
-                candidates.append(value)
-
-        if not candidates:
+        src = max(candidates)[1] if candidates else None
+        if not src:
+            for attr in ("data-src", "data-original", "data-lazy-src", "src"):
+                src = img.get(attr)
+                if src:
+                    break
+        if not src:
             continue
 
-        # Prefer the last srcset candidate, which is often the largest.
-        src = candidates[0]
-        if srcset:
-            src = candidates[len(srcset.split(",")) - 1]
-
-        img_url = urljoin(NEWS_URL, src)
+        img_url = urljoin(news_url, src)
         parsed = urlparse(img_url)
 
         if parsed.scheme not in ("http", "https"):
@@ -121,7 +121,7 @@ def get_article_images():
             seen.add(img_url)
             image_urls.append(img_url)
 
-    print("Article:", NEWS_URL)
+    print("Article:", news_url)
     print("Total images:", len(image_urls))
 
     return image_urls
@@ -188,32 +188,28 @@ def send_telegram_file_link(caption, file_link):
     return False
 
 
-# =========================
-# MAIN FLOW
-# =========================
+def main():
+    if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
+        raise RuntimeError(
+            "Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN."
+        )
 
-if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
-    raise RuntimeError(
-        "Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN."
-    )
+    picture_url_list = get_article_images()
+    if not picture_url_list:
+        raise RuntimeError(
+            "No article images found. Inspect the HTML and update "
+            "the image selectors."
+        )
 
-picture_url_list = get_article_images()
+    send_telegram_message(NEWS_URL)
 
-if not picture_url_list:
-    raise RuntimeError(
-        "No article images found. Inspect the HTML and update "
-        "the image selectors."
-    )
+    for i, picture_url in enumerate(picture_url_list, start=1):
+        print(f"Sending {i}/{len(picture_url_list)}: {picture_url}")
+        if not send_telegram_file_link(
+            f"{i}/{len(picture_url_list)}", picture_url
+        ):
+            raise RuntimeError(f"Failed to send image: {picture_url}")
 
-send_telegram_message(NEWS_URL)
 
-for i, picture_url in enumerate(picture_url_list):
-    print(f"Sending {i + 1}/{len(picture_url_list)}: {picture_url}")
-
-    success = send_telegram_file_link(
-        f"{i + 1}/{len(picture_url_list)}",
-        picture_url,
-    )
-
-    if not success:
-        print("Failed:", picture_url)
+if __name__ == "__main__":
+    main()

@@ -8,8 +8,8 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
-# NEW: provide NEWS_ID, e.g. 4750240
 NEWS_ID = os.environ.get("NEWS_ID")
+NEWS_URL = os.environ.get("NEWS_URL")
 
 
 def remove_all_params(url):
@@ -17,16 +17,21 @@ def remove_all_params(url):
     return parsed._replace(query="quality=100").geturl()
 
 
-def get_first_photo_id_from_news():
+def get_first_photo_id_from_news(news_url=None):
     """
-    Fetch https://mdpr.jp/music/{NEWS_ID}
+    Fetch a Model Press article and locate its first photo.
     Find first <a class="c-image__image" href="/photo/detail/XXXXX">
     Return XXXXX
     """
-    headers = {"User-Agent": "curl/8.5.0"}
-    news_url = f"https://mdpr.jp/music/{NEWS_ID}"
+    if not news_url:
+        if not NEWS_ID:
+            raise RuntimeError("Set NEWS_URL or NEWS_ID.")
+        news_url = f"https://mdpr.jp/music/{NEWS_ID}"
 
-    html = requests.get(news_url, headers=headers, timeout=30).text
+    headers = {"User-Agent": "curl/8.5.0"}
+    response = requests.get(news_url, headers=headers, timeout=30)
+    response.raise_for_status()
+    html = response.text
     soup = BeautifulSoup(html, "lxml")
 
     a_tag = soup.find("a", class_="c-image__image")
@@ -42,9 +47,9 @@ def parse_html(first_photo_id):
     headers = {"User-Agent": "curl/8.5.0"}
     photo_url = "https://mdpr.jp/photo/detail/" + first_photo_id
 
-    photos_html = requests.get(photo_url, headers=headers, timeout=30).text
-    with open("photos.html", "w", encoding="utf-8") as f:
-        f.write(photos_html)
+    response = requests.get(photo_url, headers=headers, timeout=30)
+    response.raise_for_status()
+    photos_html = response.text
 
     soup = BeautifulSoup(photos_html, "lxml")
     picture_url_list = []
@@ -116,40 +121,42 @@ def send_telegram_file_link(caption, file_link):
 
 
 def send_telegram_message(caption):
-    while True:
-        try:
-            url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-            payload = {
-                "chat_id": TELEGRAM_CHAT_ID,
-                "text": caption,
-                "parse_mode": "HTML",
-            }
-            if TELEGRAM_THREAD_ID:
-                payload["message_thread_id"] = TELEGRAM_THREAD_ID
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = {
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": caption,
+        "parse_mode": "HTML",
+    }
+    if TELEGRAM_THREAD_ID:
+        payload["message_thread_id"] = TELEGRAM_THREAD_ID
 
-            resp = requests.post(url, data=payload)
-            if "error_code" not in resp.json():
-                time.sleep(5)
-                return
-            else:
-                print(resp.json())
-                return
-        except Exception as e:
-            print(e)
-            time.sleep(5)
+    resp = requests.post(url, data=payload, timeout=30)
+    resp.raise_for_status()
+    result = resp.json()
+    if not result.get("ok"):
+        raise RuntimeError(f"Telegram API error: {result}")
+    time.sleep(2)
 
 
 # =========================
 # MAIN FLOW
 # =========================
 
-first_photo_id = get_first_photo_id_from_news()
-picture_url_list, first_photo_id = parse_html(first_photo_id)
+def main():
+    if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
+        raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-send_telegram_message("https://mdpr.jp/photo/detail/" + first_photo_id)
+    first_photo_id = get_first_photo_id_from_news(NEWS_URL)
+    picture_url_list, first_photo_id = parse_html(first_photo_id)
 
-for i, picture_url in enumerate(picture_url_list):
-    send_telegram_file_link(
-        f"{i + 1}/{len(picture_url_list)}",
-        picture_url,
-    )
+    send_telegram_message("https://mdpr.jp/photo/detail/" + first_photo_id)
+
+    for i, picture_url in enumerate(picture_url_list, start=1):
+        if not send_telegram_file_link(
+            f"{i}/{len(picture_url_list)}", picture_url
+        ):
+            raise RuntimeError(f"Failed to send image: {picture_url}")
+
+
+if __name__ == "__main__":
+    main()
