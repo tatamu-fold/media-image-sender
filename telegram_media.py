@@ -1,11 +1,45 @@
-from io import BytesIO
 from pathlib import Path
 import re
+import subprocess
 import time
 from urllib.parse import urlparse
 
-from PIL import Image, ImageOps
 import requests
+
+
+def convert_to_jpeg(image_data):
+    command = [
+        "ffmpeg",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        "pipe:0",
+        "-frames:v",
+        "1",
+        "-f",
+        "image2",
+        "-vcodec",
+        "mjpeg",
+        "-q:v",
+        "2",
+        "pipe:1",
+    ]
+    try:
+        result = subprocess.run(
+            command,
+            input=image_data,
+            capture_output=True,
+            check=True,
+            timeout=60,
+        )
+    except FileNotFoundError as exc:
+        raise RuntimeError("ffmpeg is required to convert images to JPEG.") from exc
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        error = getattr(exc, "stderr", b"")
+        detail = error.decode("utf-8", errors="replace")[-500:]
+        raise RuntimeError(f"Image-to-JPEG conversion failed: {detail}") from exc
+    return result.stdout
 
 
 def build_caption(image_url, page_url, index, total=None):
@@ -52,18 +86,7 @@ def send_telegram_image(
                 image_url, headers=headers, timeout=60
             )
             image_response.raise_for_status()
-
-            with Image.open(BytesIO(image_response.content)) as source:
-                image = ImageOps.exif_transpose(source)
-                if image.mode in ("RGBA", "LA") or "transparency" in image.info:
-                    rgba = image.convert("RGBA")
-                    rgb = Image.new("RGB", rgba.size, "white")
-                    rgb.paste(rgba, mask=rgba.getchannel("A"))
-                else:
-                    rgb = image.convert("RGB")
-
-                image_data = BytesIO()
-                rgb.save(image_data, format="JPEG", quality=92, optimize=True)
+            jpeg_data = convert_to_jpeg(image_response.content)
 
             response = requests.post(
                 api_url,
@@ -71,7 +94,7 @@ def send_telegram_image(
                 files={
                     "document": (
                         filename,
-                        image_data.getvalue(),
+                        jpeg_data,
                         "image/jpeg",
                     )
                 },
@@ -84,7 +107,6 @@ def send_telegram_image(
             return True
         except (
             requests.RequestException,
-            OSError,
             ValueError,
             RuntimeError,
         ) as exc:

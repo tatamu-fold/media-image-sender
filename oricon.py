@@ -3,7 +3,6 @@ import requests
 import os
 import time
 import re
-from urllib.parse import urljoin
 from urllib.parse import urlparse
 
 from telegram_media import send_telegram_image
@@ -43,9 +42,7 @@ def send_telegram_message(text):
 # ---------- STREAMING CRAWLER: find one -> send one ----------
 
 
-def stream_oricon_and_send(
-    news_id, start_index=1, polite_delay=15, use_upload_fallback=True
-):
+def stream_oricon_and_send(news_id, start_index=1, polite_delay=15):
     """
     Crawl ORICON gallery starting at /news/{news_id}/photo/{start_index}/.
     For each page:
@@ -140,18 +137,20 @@ def stream_oricon_and_send(
             break
 
 
+def resolve_oricon_news_id(news_url=None, news_id=None):
+    if news_url:
+        match = re.search(r"/news/(\d+)(?:/|$)", urlparse(news_url).path)
+        if not match:
+            raise RuntimeError("NEWS_URL must contain an ORICON /news/{id}/ path.")
+        return match.group(1)
+    return news_id or "2443390"
+
+
 def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    if ORICON_NEWS_URL:
-        match = re.search(r"/news/(\d+)(?:/|$)", urlparse(ORICON_NEWS_URL).path)
-        if not match:
-            raise RuntimeError("NEWS_URL must contain an ORICON /news/{id}/ path.")
-        news_id = match.group(1)
-    else:
-        news_id = ORICON_NEWS_ID or "2443390"
-
+    news_id = resolve_oricon_news_id(ORICON_NEWS_URL, ORICON_NEWS_ID)
     stream_oricon_and_send(news_id, ORICON_START_INDEX)
 
 

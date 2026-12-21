@@ -25,7 +25,8 @@ jobs:
       - name: Run apt and pip
         run: |
           sudo apt update
-          pip install requests bs4 lxml pillow
+          sudo apt install -y ffmpeg
+          pip install requests bs4 lxml
 
       - name: Run Python script
         run: |
