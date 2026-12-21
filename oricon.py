@@ -113,7 +113,7 @@ def send_telegram_file_upload(caption, img_url):
 
 
 def stream_oricon_and_send(
-    news_id, start_index=1, polite_delay=2, use_upload_fallback=True
+    news_id, start_index=1, polite_delay=15, use_upload_fallback=True
 ):
     """
     Crawl ORICON gallery starting at /news/{news_id}/photo/{start_index}/.
