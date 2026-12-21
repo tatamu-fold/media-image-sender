@@ -11,6 +11,7 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
+NEWS_INPUT = os.environ.get("NEWS_INPUT")
 NEWS_URL = os.environ.get("NEWS_URL")
 NEWS_ID = os.environ.get("NEWS_ID")
 DEFAULT_NEWS_URL = "https://www.idol-culture.jp/geinou/232829/"
@@ -33,14 +34,13 @@ def remove_all_params(url):
     return parsed._replace(query="", fragment="").geturl()
 
 
-def resolve_news_url(news_url=None, news_id=None):
-    if news_url:
-        return news_url
-    if news_id:
-        if news_id.startswith(("http://", "https://")):
-            return news_id
-        return f"https://www.idol-culture.jp/geinou/{news_id.strip('/')}/"
-    return DEFAULT_NEWS_URL
+def resolve_news_url(news_input=None):
+    value = news_input or NEWS_INPUT or NEWS_URL or NEWS_ID
+    if not value:
+        return DEFAULT_NEWS_URL
+    if value.startswith(("http://", "https://")):
+        return value
+    return f"https://www.idol-culture.jp/geinou/{value.strip('/')}/"
 
 
 def get_article_images(news_url=None):
@@ -49,7 +49,7 @@ def get_article_images(news_url=None):
 
     Uses common WordPress/article image markup and srcset attributes.
     """
-    news_url = resolve_news_url(news_url, NEWS_ID)
+    news_url = resolve_news_url(news_url)
     response = session.get(news_url, timeout=30)
     response.raise_for_status()
 
@@ -180,7 +180,7 @@ def main():
             "Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN."
         )
 
-    news_url = resolve_news_url(NEWS_URL, NEWS_ID)
+    news_url = resolve_news_url()
     picture_url_list = get_article_images(news_url)
     if not picture_url_list:
         raise RuntimeError(

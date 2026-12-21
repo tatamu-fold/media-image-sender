@@ -5,13 +5,9 @@ on:
   #   - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
-      ORICON_NEWS_ID:
-        description: 'ORICON news ID (optional if NEWS_URL is provided)'
-        required: false
-        type: string
-      NEWS_URL:
-        description: 'ORICON article URL (optional alternative to ORICON_NEWS_ID)'
-        required: false
+      NEWS_INPUT:
+        description: 'Enter the ORICON article URL or news ID'
+        required: true
         type: string
 
 
@@ -35,5 +31,4 @@ jobs:
           TELEGRAM_CHAT_ID: '-1002646331785'
           TELEGRAM_THREAD_ID: '4812'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          ORICON_NEWS_ID: ${{ inputs.ORICON_NEWS_ID }}
-          NEWS_URL: ${{ inputs.NEWS_URL }}
+          NEWS_INPUT: ${{ inputs.NEWS_INPUT }}

@@ -5,13 +5,9 @@ on:
   #   - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
-      NEWS_ID:
-        description: 'Model Press article ID (e.g. 4897178)'
-        required: false
-        type: string
-      NEWS_URL:
-        description: 'Model Press article URL (optional alternative to NEWS_ID)'
-        required: false
+      NEWS_INPUT:
+        description: 'Enter the Model Press article URL or news ID'
+        required: true
         type: string
 
 
@@ -35,5 +31,4 @@ jobs:
           TELEGRAM_CHAT_ID: '-1002646331785'
           TELEGRAM_THREAD_ID: '4812'
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          NEWS_ID: ${{ inputs.NEWS_ID }}
-          NEWS_URL: ${{ inputs.NEWS_URL }}
+          NEWS_INPUT: ${{ inputs.NEWS_INPUT }}

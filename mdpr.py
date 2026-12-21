@@ -10,6 +10,7 @@ TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
+NEWS_INPUT = os.environ.get("NEWS_INPUT")
 NEWS_ID = os.environ.get("NEWS_ID")
 NEWS_URL = os.environ.get("NEWS_URL")
 
@@ -19,16 +20,22 @@ def remove_all_params(url):
     return parsed._replace(query="quality=100").geturl()
 
 
+def resolve_news_url(news_input=None):
+    value = news_input or NEWS_INPUT or NEWS_URL or NEWS_ID
+    if not value:
+        raise RuntimeError("Set NEWS_INPUT to a Model Press URL or ID.")
+    if value.startswith(("http://", "https://")):
+        return value
+    return f"https://mdpr.jp/music/{value.strip('/')}"
+
+
 def get_first_photo_id_from_news(news_url=None):
     """
     Fetch a Model Press article and locate its first photo.
     Find first <a class="c-image__image" href="/photo/detail/XXXXX">
     Return XXXXX
     """
-    if not news_url:
-        if not NEWS_ID:
-            raise RuntimeError("Set NEWS_URL or NEWS_ID.")
-        news_url = f"https://mdpr.jp/music/{NEWS_ID}"
+    news_url = resolve_news_url(news_url)
 
     headers = {"User-Agent": "curl/8.5.0"}
     response = requests.get(news_url, headers=headers, timeout=30)
@@ -102,7 +109,7 @@ def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    first_photo_id = get_first_photo_id_from_news(NEWS_URL)
+    first_photo_id = get_first_photo_id_from_news()
     picture_url_list, first_photo_id = parse_html(first_photo_id)
 
     photo_url = "https://mdpr.jp/photo/detail/" + first_photo_id

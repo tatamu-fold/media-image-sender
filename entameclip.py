@@ -10,23 +10,23 @@ from telegram_media import send_telegram_image
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+NEWS_INPUT = os.environ.get("NEWS_INPUT")
 NEWS_URL = os.environ.get("NEWS_URL")
 NEWS_ID = os.environ.get("NEWS_ID")
 DEFAULT_NEWS_URL = "https://entameclip.com/news/498497/"
 
 
-def resolve_news_url(news_url=None, news_id=None):
-    if news_url:
-        return news_url
-    if news_id:
-        if news_id.startswith(("http://", "https://")):
-            return news_id
-        return f"https://entameclip.com/news/{news_id.strip('/')}/"
-    return DEFAULT_NEWS_URL
+def resolve_news_url(news_input=None):
+    value = news_input or NEWS_INPUT or NEWS_URL or NEWS_ID
+    if not value:
+        return DEFAULT_NEWS_URL
+    if value.startswith(("http://", "https://")):
+        return value
+    return f"https://entameclip.com/news/{value.strip('/')}/"
 
 
 def parse_html(news_url=None):
-    news_url = resolve_news_url(news_url, NEWS_ID)
+    news_url = resolve_news_url(news_url)
     headers = {"User-Agent": "Mozilla/5.0"}
     response = requests.get(news_url, headers=headers, timeout=30)
     response.raise_for_status()
@@ -77,7 +77,7 @@ def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    news_url = resolve_news_url(NEWS_URL, NEWS_ID)
+    news_url = resolve_news_url()
     picture_url_list = parse_html(news_url)
     for i, picture_url in enumerate(picture_url_list, start=1):
         if not send_telegram_image(

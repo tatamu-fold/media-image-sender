@@ -13,6 +13,7 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
 ORICON_NEWS_ID = os.environ.get("ORICON_NEWS_ID") or os.environ.get("NEWS_ID")
 ORICON_NEWS_URL = os.environ.get("NEWS_URL")
+NEWS_INPUT = os.environ.get("NEWS_INPUT")
 ORICON_START_INDEX = int(os.environ.get("ORICON_START_INDEX", "1"))
 
 
@@ -137,20 +138,23 @@ def stream_oricon_and_send(news_id, start_index=1, polite_delay=15):
             break
 
 
-def resolve_oricon_news_id(news_url=None, news_id=None):
-    if news_url:
-        match = re.search(r"/news/(\d+)(?:/|$)", urlparse(news_url).path)
+def resolve_oricon_news_id(news_input=None):
+    value = news_input or NEWS_INPUT or ORICON_NEWS_URL or ORICON_NEWS_ID
+    if not value:
+        return "2443390"
+    if value.startswith(("http://", "https://")):
+        match = re.search(r"/news/(\d+)(?:/|$)", urlparse(value).path)
         if not match:
             raise RuntimeError("NEWS_URL must contain an ORICON /news/{id}/ path.")
         return match.group(1)
-    return news_id or "2443390"
+    return value.strip().strip("/").removesuffix(".html")
 
 
 def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    news_id = resolve_oricon_news_id(ORICON_NEWS_URL, ORICON_NEWS_ID)
+    news_id = resolve_oricon_news_id()
     stream_oricon_and_send(news_id, ORICON_START_INDEX)
 
 

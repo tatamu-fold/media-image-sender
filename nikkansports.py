@@ -12,6 +12,7 @@ from telegram_media import send_telegram_image
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 TELEGRAM_THREAD_ID = os.environ.get("TELEGRAM_THREAD_ID")
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+NEWS_INPUT = os.environ.get("NEWS_INPUT")
 NEWS_URL = os.environ.get("NEWS_URL")
 NEWS_ID = os.environ.get("NEWS_ID")
 DEFAULT_NEWS_URL = (
@@ -28,18 +29,20 @@ HEADERS = {
 }
 
 
-def resolve_news_url(news_url=None, news_id=None):
-    if news_url:
-        return news_url
-    if news_id:
-        if news_id.startswith(("http://", "https://")):
-            return news_id
-        article_id = news_id.strip().removesuffix(".html")
-        return (
-            "https://www.nikkansports.com/entertainment/news/"
-            f"{article_id}.html"
-        )
-    return DEFAULT_NEWS_URL
+def resolve_news_url(news_input=None):
+    value = news_input or NEWS_INPUT or NEWS_URL or NEWS_ID
+    if not value:
+        return DEFAULT_NEWS_URL
+    if value.startswith(("http://", "https://")):
+        return value
+
+    article_id = value.strip()
+    if article_id.endswith(".html"):
+        article_id = article_id[:-5]
+    return (
+        "https://www.nikkansports.com/entertainment/news/"
+        f"{article_id}.html"
+    )
 
 
 def get_article_images(news_url):
@@ -111,7 +114,7 @@ def main():
     if not TELEGRAM_CHAT_ID or not TELEGRAM_BOT_TOKEN:
         raise RuntimeError("Set TELEGRAM_CHAT_ID and TELEGRAM_BOT_TOKEN.")
 
-    news_url = resolve_news_url(NEWS_URL, NEWS_ID)
+    news_url = resolve_news_url()
     images = get_article_images(news_url)
     send_telegram_message(news_url)
 
