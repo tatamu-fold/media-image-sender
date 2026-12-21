@@ -1,45 +1,46 @@
+import mimetypes
 from pathlib import Path
 import re
-import subprocess
 import time
 from urllib.parse import urlparse
 
 import requests
 
 
-def convert_to_jpeg(image_data):
-    command = [
-        "ffmpeg",
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-i",
-        "pipe:0",
-        "-frames:v",
-        "1",
-        "-f",
-        "image2",
-        "-vcodec",
-        "mjpeg",
-        "-q:v",
-        "2",
-        "pipe:1",
-    ]
-    try:
-        result = subprocess.run(
-            command,
-            input=image_data,
-            capture_output=True,
-            check=True,
-            timeout=60,
-        )
-    except FileNotFoundError as exc:
-        raise RuntimeError("ffmpeg is required to convert images to JPEG.") from exc
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-        error = getattr(exc, "stderr", b"")
-        detail = error.decode("utf-8", errors="replace")[-500:]
-        raise RuntimeError(f"Image-to-JPEG conversion failed: {detail}") from exc
-    return result.stdout
+def get_image_format(response, url_path):
+    content_type = response.headers.get("content-type", "").split(";")[0].lower()
+    url_extension = Path(url_path).suffix.lower()
+
+    extensions = {
+        "image/jpeg": (".jpg", ".jpeg"),
+        "image/png": (".png",),
+        "image/webp": (".webp",),
+        "image/gif": (".gif",),
+        "image/avif": (".avif",),
+        "image/bmp": (".bmp",),
+        "image/tiff": (".tif", ".tiff"),
+    }
+
+    if content_type.startswith("image/"):
+        compatible_extensions = extensions.get(content_type)
+        if compatible_extensions:
+            extension = (
+                url_extension
+                if url_extension in compatible_extensions
+                else compatible_extensions[0]
+            )
+        else:
+            extension = url_extension or ".img"
+        return extension, content_type
+
+    if content_type in ("", "application/octet-stream"):
+        guessed_type, _ = mimetypes.guess_type(f"image{url_extension}")
+        if guessed_type and url_extension:
+            return url_extension, guessed_type
+
+    raise RuntimeError(
+        f"Expected an image from {response.url}, got {content_type or 'unknown content type'}."
+    )
 
 
 def build_caption(image_url, page_url, index, total=None):
@@ -60,8 +61,6 @@ def send_telegram_image(
     parsed = urlparse(image_url)
     stem = Path(parsed.path).stem
     stem = re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-")[:80] or "image"
-    filename = f"oricon-{index}-{stem}.jpg"
-
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -86,7 +85,10 @@ def send_telegram_image(
                 image_url, headers=headers, timeout=60
             )
             image_response.raise_for_status()
-            jpeg_data = convert_to_jpeg(image_response.content)
+            extension, content_type = get_image_format(
+                image_response, parsed.path
+            )
+            filename = f"oricon-{index}-{stem}{extension}"
 
             response = requests.post(
                 api_url,
@@ -94,8 +96,8 @@ def send_telegram_image(
                 files={
                     "document": (
                         filename,
-                        jpeg_data,
-                        "image/jpeg",
+                        image_response.content,
+                        content_type,
                     )
                 },
                 timeout=120,
