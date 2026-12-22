@@ -129,6 +129,16 @@ def get_entameclip_images(news_url):
         if not src:
             continue
         image_url = urljoin(news_url, src)
+        parsed_image_url = urlparse(image_url)
+        if parsed_image_url.hostname == "cdn.entameclip.com":
+            image_url = parsed_image_url._replace(
+                path=re.sub(
+                    r"-\d+x\d+\.webp$",
+                    ".jpg",
+                    parsed_image_url.path,
+                    flags=re.IGNORECASE,
+                )
+            ).geturl()
         if image_url not in seen:
             seen.add(image_url)
             image_urls.append((image_url, news_url))
