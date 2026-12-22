@@ -198,6 +198,27 @@ def get_nikkansports_images(news_url):
     return images
 
 
+def get_oricon_photo_pages(article_soup, news_url, news_id, start_index=1):
+    photo_pattern = re.compile(
+        rf"^/news/{re.escape(news_id)}/photo/(\d+)/?$"
+    )
+    photo_pages = {}
+    for anchor in article_soup.find_all("a", href=True):
+        parsed_url = urlparse(urljoin(news_url, anchor["href"]))
+        hostname = (parsed_url.hostname or "").lower()
+        if hostname != "oricon.co.jp" and not hostname.endswith(".oricon.co.jp"):
+            continue
+        match = photo_pattern.match(parsed_url.path)
+        if not match:
+            continue
+        index = int(match.group(1))
+        if index >= start_index:
+            photo_pages[index] = (
+                f"https://www.oricon.co.jp/news/{news_id}/photo/{index}/"
+            )
+    return [photo_pages[index] for index in sorted(photo_pages)]
+
+
 def get_oricon_images(news_url):
     article_match = re.search(r"/news/(\d+)(?:/|$)", urlparse(news_url).path)
     if not article_match:
@@ -207,20 +228,23 @@ def get_oricon_images(news_url):
         **HEADERS,
         "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
     }
+    article_soup = fetch_soup(news_url, headers)
+    photo_pages = get_oricon_photo_pages(
+        article_soup, news_url, news_id, ORICON_START_INDEX
+    )
+    if not photo_pages:
+        raise RuntimeError(f"No ORICON photo-page links found in {news_url}")
+
     image_pattern = re.compile(r"^https://contents\.oricon\.co\.jp/upimg/news/")
     images = []
-    index = ORICON_START_INDEX
 
-    while True:
-        photo_url = f"https://www.oricon.co.jp/news/{news_id}/photo/{index}/"
+    for index, photo_url in enumerate(photo_pages):
         response = requests.get(photo_url, headers=headers, timeout=30)
-        if response.status_code == 404:
-            break
         response.raise_for_status()
         soup = BeautifulSoup(response.text, "lxml")
         title = soup.title.get_text(strip=True) if soup.title else ""
         if "該当するページが見つかりません" in title:
-            break
+            raise RuntimeError(f"ORICON photo page was not found: {photo_url}")
 
         image_url = next(
             (
@@ -231,13 +255,11 @@ def get_oricon_images(news_url):
             None,
         )
         if not image_url:
-            if index == ORICON_START_INDEX:
-                raise RuntimeError(f"No ORICON image found at {photo_url}")
-            break
+            raise RuntimeError(f"No ORICON image found at {photo_url}")
 
         images.append((image_url, photo_url))
-        index += 1
-        time.sleep(15)
+        if index < len(photo_pages) - 1:
+            time.sleep(15)
 
     return images
 
