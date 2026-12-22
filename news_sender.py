@@ -114,6 +114,53 @@ def get_bubka_images(news_url):
     return image_urls
 
 
+def is_entameclip_image_available(image_url):
+    try:
+        with requests.get(
+            image_url, headers=HEADERS, timeout=30, stream=True
+        ) as response:
+            response.raise_for_status()
+            content_type = response.headers.get(
+                "content-type", ""
+            ).split(";")[0].lower()
+            return content_type.startswith("image/") or (
+                content_type == "application/octet-stream"
+            )
+    except requests.RequestException as exc:
+        print(f"Entameclip image variant unavailable: {image_url}: {exc}")
+        return False
+
+
+def resolve_entameclip_image_url(image_url):
+    parsed_image_url = urlparse(image_url)
+    if (
+        parsed_image_url.hostname != "cdn.entameclip.com"
+        or not parsed_image_url.path.lower().endswith(".webp")
+    ):
+        return image_url
+
+    original_path = re.sub(
+        r"-\d+x\d+(?=\.webp$)",
+        "",
+        parsed_image_url.path,
+        flags=re.IGNORECASE,
+    )
+    for extension in (".png", ".jpg"):
+        candidate_path = re.sub(
+            r"\.webp$",
+            extension,
+            original_path,
+            flags=re.IGNORECASE,
+        )
+        candidate_url = parsed_image_url._replace(
+            path=candidate_path
+        ).geturl()
+        if is_entameclip_image_available(candidate_url):
+            return candidate_url
+
+    return parsed_image_url._replace(path=original_path).geturl()
+
+
 def get_entameclip_images(news_url):
     soup = fetch_soup(news_url)
     content = soup.select_one("article .post_content")
@@ -129,16 +176,7 @@ def get_entameclip_images(news_url):
         if not src:
             continue
         image_url = urljoin(news_url, src)
-        parsed_image_url = urlparse(image_url)
-        if parsed_image_url.hostname == "cdn.entameclip.com":
-            image_url = parsed_image_url._replace(
-                path=re.sub(
-                    r"-\d+x\d+\.webp$",
-                    ".jpg",
-                    parsed_image_url.path,
-                    flags=re.IGNORECASE,
-                )
-            ).geturl()
+        image_url = resolve_entameclip_image_url(image_url)
         if image_url not in seen:
             seen.add(image_url)
             image_urls.append((image_url, news_url))
