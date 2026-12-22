@@ -3,9 +3,17 @@ https://github.com/iamCristYe/thetv.jp
 https://github.com/iamCristYe/yahoo_typhoon
 https://github.com/iamCristYe/choose-5
 
+Run the **Send news images** GitHub Actions workflow and provide a news article URL.
+The workflow detects the site and selects the matching parser automatically for:
 
 https://www.idol-culture.jp/tag/%E4%B9%83%E6%9C%A8%E5%9D%8246/
 https://entameclip.com/tag/nogizaka46/
 https://mdpr.jp/model/detail/1045
 https://www.nikkansports.com/entertainment/nogizaka46/
 https://www.oricon.co.jp/prof/556578/article/
+
+The news URL is sent to Telegram before images are processed. The workflow logs
+the news URL and each image URL as it sends them. The Telegram bot token must be
+configured as the `TELEGRAM_BOT_TOKEN` repository secret.
+
+

@@ -1,0 +1,27 @@
+name: Send news images
+
+on:
+  workflow_dispatch:
+    inputs:
+      NEWS_URL:
+        description: "News article URL (BUBKA, Entameclip, Model Press, Nikkansports, or ORICON)"
+        required: true
+        type: string
+
+jobs:
+  send-news:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: python -m pip install requests beautifulsoup4 lxml
+
+      - name: Send news images
+        run: python news_sender.py
+        env:
+          TELEGRAM_CHAT_ID: "-1002646331785"
+          TELEGRAM_THREAD_ID: "4812"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          NEWS_URL: ${{ inputs.NEWS_URL }}
